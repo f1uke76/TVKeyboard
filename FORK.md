@@ -44,8 +44,8 @@
 6. **启动图标与 TV banner**
    - 直接使用 Gboard 官方矢量源文件（`art/Gboard_logo.svg`，Wikimedia Commons 收录的
      `Gboard_logo.svg`），不是手绘模仿：蓝色键盘、键帽、渐变、白色盾牌全部保留官方原始路径与配色。
-   - 只把 `<g id="g3195">`（盾牌里的彩色 G 四色块）整体移除，换成同配色的简化二维码：
-     蓝 `#4285f4` / 绿 `#34a853` / 黄 `#fbbc04` / 红 `#ea4335` 三个定位角 + 数据点阵。
+   - 只把 `<g id="g3195">`（盾牌里的彩色 G 四色块）整体移除，换成三个空心方框的抽象二维码：
+     蓝 `#4285f4` / 红 `#ea4335` / 黄 `#fbbc04`，沿用原 G 的外接范围居中，不画定位点和数据点。
    - `res/drawable/ic_keyboard.xml` 是上面这份 SVG 转成的 Android VectorDrawable；
      `res/mipmap-*/ic_launcher.png` 与 `res/drawable-*/banner.png` 由同一份矢量渲染，
      TV banner 在 `AndroidManifest.xml` 通过 `android:banner` 接入。
