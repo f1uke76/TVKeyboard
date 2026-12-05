@@ -59,6 +59,8 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     private String currentText = "";
     private String committedText = "";
     private boolean composingActive = false;
+    /** Action declared by the focused field (IME_ACTION_*), captured on start input. */
+    private int currentImeAction = EditorInfo.IME_ACTION_UNSPECIFIED;
 
     /** Card margin around the QR plate, in dp. Must stay in sync with the layout. */
     private static final int PANEL_MARGIN_DP = 12;
@@ -288,6 +290,11 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
         super.onStartInputView(info, restarting);
         panelVisible = true;
         DebugState.imeVisible = true;
+        if (info != null) {
+            currentImeAction = info.actionId != 0
+                    ? info.actionId
+                    : (info.imeOptions & EditorInfo.IME_MASK_ACTION);
+        }
         if (!restarting) {
             // Start from what the field already contains, so reopening the same
             // field does not duplicate or wipe existing text on the first edit.
@@ -491,9 +498,35 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
         }
         composingActive = false;
         DebugState.lastAction = "confirm";
-        sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+
+        int action = currentImeAction;
+        // NEXT/PREVIOUS just move focus (e.g. the WiFi password box jumps to the
+        // "show password" checkbox). The phone's Send button means "confirm", so
+        // downgrade navigation actions to DONE.
+        if (action == EditorInfo.IME_ACTION_NEXT
+                || action == EditorInfo.IME_ACTION_PREVIOUS
+                || action == EditorInfo.IME_ACTION_UNSPECIFIED
+                || action == EditorInfo.IME_ACTION_NONE) {
+            action = EditorInfo.IME_ACTION_DONE;
+        }
+
+        boolean performed = false;
+        if (ic != null) {
+            try {
+                performed = ic.performEditorAction(action);
+            } catch (Exception e) {
+                DebugLog.e("performEditorAction failed: " + e);
+            }
+        }
+        if (!performed) {
+            // Fallback for fields that ignore editor actions.
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+            DebugLog.i("confirm -> ENTER fallback");
+        } else {
+            DebugLog.i("confirm -> action=" + action + " declared=" + currentImeAction);
+        }
+
         if (wsServer != null) wsServer.broadcastAction("confirmed");
-        DebugLog.i("confirm -> ENTER");
         requestHideSelf(0);
     }
 
