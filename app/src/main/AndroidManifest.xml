@@ -29,6 +29,16 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false" />
+
+        <!-- Hidden debug screen: adb shell am start -n com.tvkeyboard/.DebugActivity -->
+        <activity
+            android:name=".DebugActivity"
+            android:exported="true"
+            android:label="调试" />
+
         <!-- TV Mode Activity -->
         <activity
             android:name=".tv.TvInputActivity"

@@ -26,7 +26,7 @@ public class TvWebSocketServer extends WebSocketServer {
     public interface Listener {
         void onClientConnected(String sessionId, String clientIp);
         void onClientDisconnected(String sessionId, int remaining);
-        void onTextReceived(String text, String sessionId);
+        void onTextReceived(String text, boolean composing, String sessionId);
         void onActionReceived(String action, String sessionId);
     }
 
@@ -97,8 +97,9 @@ public class TvWebSocketServer extends WebSocketServer {
                     break;
                 case "text":
                     String text = extractJsonValue(message, "value");
-                    if (listener != null) listener.onTextReceived(text, sessionId);
-                    broadcastSync(text, sessionId);
+                    boolean composing = JsonUtils.extractBoolean(message, "composing");
+                    if (listener != null) listener.onTextReceived(text, composing, sessionId);
+                    broadcastSync(text, composing, sessionId);
                     break;
                 case "action":
                     String action = extractJsonValue(message, "value");
@@ -121,8 +122,13 @@ public class TvWebSocketServer extends WebSocketServer {
     // ---- Broadcast helpers ----
 
     public void broadcastSync(String text, String originSessionId) {
+        broadcastSync(text, false, originSessionId);
+    }
+
+    public void broadcastSync(String text, boolean composing, String originSessionId) {
         String msg = "{\"type\":\"sync\""
                 + ",\"value\":\"" + escapeJson(text) + "\""
+                + ",\"composing\":" + (composing ? "true" : "false")
                 + ",\"sessionId\":\"" + escapeJson(originSessionId) + "\"}";
         broadcast(msg);
     }

@@ -1,6 +1,8 @@
 package com.tvkeyboard.tv;
 
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,13 +10,18 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.media.AudioManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.tvkeyboard.R;
+import com.tvkeyboard.common.DebugLog;
+import com.tvkeyboard.common.DebugState;
 import com.tvkeyboard.common.NetworkUtils;
 import com.tvkeyboard.common.QrCodeGenerator;
 import com.tvkeyboard.common.TvHttpServer;
@@ -22,189 +29,188 @@ import com.tvkeyboard.common.TvWebSocketServer;
 import com.tvkeyboard.common.TvServerManager;
 
 /**
- * TV Input Method Service (IME mode).
+ * Minimal TV IME.
  *
- * v3 changes:
- * - Confirm / Clear / Dismiss buttons removed from IME panel.
- *   Users use remote ✓ (DPAD_CENTER / ENTER) to confirm, BACK to dismiss.
- * - IME panel now occupies 75 % of screen height (up from 65 %).
- * - Background is semi-transparent so content behind remains visible.
+ * The keyboard area is fully transparent. Only a small QR card at the bottom-left
+ * is drawn, with one status line: "扫码以输入" or "已连接".
+ *
+ * Text arrives from the phone browser. Composing text (pinyin before candidate
+ * selection) is mirrored into the target field with setComposingText, then
+ * finished with finishComposingText when the phone commits a candidate.
  */
 public class TvInputMethodService extends InputMethodService implements TvWebSocketServer.Listener {
 
     private TvWebSocketServer wsServer;
-    private TvHttpServer httpServer;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ConfirmKeyEventTracker confirmKeyTracker = new ConfirmKeyEventTracker();
-    private String currentText = "";
 
-    // Views — no buttons in IME panel anymore
     private View inputView;
     private boolean panelVisible;
     private ImageView ivQrCode;
-    private TextView tvInputText;
-    private TextView tvPlaceholder;
     private TextView tvClientStatus;
-    private TextView tvIpAddress;
-    private TextView tvSessionBadge;
 
-    private static final String PREFS_NAME = "ime_panel_prefs";
-    private static final String PREF_HEIGHT_FRACTION = "height_fraction";
-    private static final String PREF_REMOTE_ENABLED = "remote_enabled";
+    private String currentText = "";
+    private String committedText = "";
+    private boolean composingActive = false;
 
-    private PanelSizeMode panelSizeMode = PanelSizeMode.TALL;
-    private TextView btnSizeToggle;
-    private TextView btnSwitchIme;
-    private TextView btnRemoteService;
-    private View cardRemoteHint;
-    private View bottomStrip;
-    private View leftColumn;
+    private static final int PANEL_HEIGHT_DP = 168;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        panelSizeMode = PanelSizeMode.fromFraction(
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                        .getFloat(PREF_HEIGHT_FRACTION, PanelSizeMode.TALL.heightFraction));
+        DebugLog.init(this);
+        try {
+            Window window = getWindow() == null ? null : getWindow().getWindow();
+            if (window != null) {
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                window.setDimAmount(0f);
+            }
+        } catch (Exception e) {
+            DebugLog.e("IME window setup failed: " + e);
+        }
+        applyWindowSize();
+    }
+
+    private void applyWindowSize() {
+        try {
+            Window window = getWindow() == null ? null : getWindow().getWindow();
+            if (window == null) return;
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.height = (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
+            window.setAttributes(lp);
+            window.setLayout(lp.width, lp.height);
+        } catch (Exception e) {
+            DebugLog.e("applyWindowSize failed: " + e);
+        }
+    }
+
+    @Override
+    public void onWindowShown() {
+        super.onWindowShown();
+        applyWindowSize();
+        DebugLog.i("IME window shown");
+    }
+
+    @Override
+    public void onComputeInsets(InputMethodService.Insets outInsets) {
+        super.onComputeInsets(outInsets);
+        // Reserve only a normal keyboard strip, never the whole screen.
+        int panelPx = (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int top = Math.max(0, screenHeight - panelPx);
+        outInsets.contentTopInsets = top;
+        outInsets.visibleTopInsets = top;
     }
 
     private void startServers() {
-        if (!isRemoteEnabled()) {
-            wsServer = null;
-            return;
-        }
         TvServerManager.register(this, this);
         wsServer = TvServerManager.getWebSocketServer();
+        DebugState.token = TvServerManager.getToken();
+        DebugState.url = NetworkUtils.buildQrContent(
+                NetworkUtils.getLocalIpAddress(this), TvHttpServer.HTTP_PORT, DebugState.token);
+        DebugLog.i("IME server token ready");
     }
 
     @Override
     public View onCreateInputView() {
         startServers();
         inputView = LayoutInflater.from(this).inflate(R.layout.ime_tv_panel, null);
-
-        int screenHeight = getResources().getDisplayMetrics().heightPixels;
         inputView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (screenHeight * panelSizeMode.heightFraction)
-        ));
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        ivQrCode        = inputView.findViewById(R.id.iv_qr_code);
-        tvInputText     = inputView.findViewById(R.id.tv_input_text);
-        tvPlaceholder   = inputView.findViewById(R.id.tv_placeholder);
-        tvClientStatus  = inputView.findViewById(R.id.tv_client_status);
-        tvIpAddress     = inputView.findViewById(R.id.tv_ip_address);
-        tvSessionBadge  = inputView.findViewById(R.id.tv_session_badge);
+        ivQrCode = inputView.findViewById(R.id.iv_qr_code);
+        tvClientStatus = inputView.findViewById(R.id.tv_client_status);
+        final View leftColumn = inputView.findViewById(R.id.left_column);
 
-        btnSizeToggle  = inputView.findViewById(R.id.btn_size_toggle);
-        btnSwitchIme   = inputView.findViewById(R.id.btn_switch_ime);
-        btnRemoteService = inputView.findViewById(R.id.btn_remote_service);
-        cardRemoteHint = inputView.findViewById(R.id.card_remote_hint);
-        bottomStrip    = inputView.findViewById(R.id.bottom_strip);
-        leftColumn     = inputView.findViewById(R.id.left_column);
-
-        btnSizeToggle.setOnClickListener(v -> {
-            panelSizeMode = panelSizeMode.next();
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                    .edit()
-                    .putFloat(PREF_HEIGHT_FRACTION, panelSizeMode.heightFraction)
-                    .apply();
-            applySizeMode();
+        inputView.post(() -> {
+            int[] location = new int[2];
+            leftColumn.getLocationOnScreen(location);
+            DebugLog.i("panel=" + inputView.getWidth() + "x" + inputView.getHeight()
+                    + " qr=" + ivQrCode.getWidth() + "x" + ivQrCode.getHeight()
+                    + " leftAt=" + location[0] + "," + location[1]);
         });
-        btnSwitchIme.setOnClickListener(v -> showImePicker());
-        btnRemoteService.setOnClickListener(v -> toggleRemoteService());
-        btnRemoteService.setText(isRemoteEnabled() ? "停止远程" : "启动远程");
-
-        applySizeMode();
 
         setupQrCode();
+        updateClientStatus();
         return inputView;
     }
 
     private void setupQrCode() {
-        if (!isRemoteEnabled() || TvServerManager.getToken() == null) {
-            if (ivQrCode != null) ivQrCode.setImageDrawable(null);
-            if (tvIpAddress != null) tvIpAddress.setText("远程服务已停止");
+        String token = TvServerManager.getToken();
+        if (token == null || token.isEmpty()) {
+            if (tvClientStatus != null) tvClientStatus.setText("服务未启动");
             return;
         }
         String ip = NetworkUtils.getLocalIpAddress(this);
-        String url = NetworkUtils.buildQrContent(ip, TvHttpServer.HTTP_PORT, TvServerManager.getToken());
+        String url = NetworkUtils.buildQrContent(ip, TvHttpServer.HTTP_PORT, token);
+        DebugState.token = token;
+        DebugState.url = url;
+        DebugLog.i("QR " + url);
 
-        if (tvIpAddress != null) tvIpAddress.setText(ip + ":" + TvHttpServer.HTTP_PORT);
-
-        int sizePx = (int) (148 * getResources().getDisplayMetrics().density);
-        Bitmap bmp = QrCodeGenerator.generate(url, sizePx);
-        if (bmp != null && ivQrCode != null) ivQrCode.setImageBitmap(bmp);
-    }
-
-    private void applySizeMode() {
-        int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        inputView.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (screenHeight * panelSizeMode.heightFraction)
-        ));
-        if (btnSizeToggle != null) {
-            btnSizeToggle.setText("尺寸：" + panelSizeMode.displayName());
+        if (ivQrCode != null) {
+            int sizePx = (int) (112 * getResources().getDisplayMetrics().density);
+            Bitmap bmp = QrCodeGenerator.generate(url, sizePx);
+            if (bmp != null) ivQrCode.setImageBitmap(bmp);
         }
-        applyCompactMode();
     }
 
-    private void applyCompactMode() {
-        if (cardRemoteHint == null || bottomStrip == null || leftColumn == null || ivQrCode == null) return;
-        boolean compact = panelSizeMode.heightFraction <= PanelSizeMode.HALF.heightFraction;
-        boolean tiny = panelSizeMode == PanelSizeMode.QUARTER;
-
-        cardRemoteHint.setVisibility(compact ? View.GONE : View.VISIBLE);
-        bottomStrip.setVisibility(compact ? View.GONE : View.VISIBLE);
-
-        float density = getResources().getDisplayMetrics().density;
-        ViewGroup.LayoutParams qrLp = ivQrCode.getLayoutParams();
-        qrLp.width = (int) ((tiny ? 96 : 148) * density);
-        qrLp.height = qrLp.width;
-        ivQrCode.setLayoutParams(qrLp);
-
-        leftColumn.getLayoutParams().width = (int) ((tiny ? 160 : 200) * density);
-        leftColumn.requestLayout();
-    }
-
-    private void showImePicker() {
-        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null) imm.showInputMethodPicker();
-    }
-
-    private boolean isRemoteEnabled() {
-        return getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_REMOTE_ENABLED, true);
-    }
-
-    private void toggleRemoteService() {
-        if (TvServerManager.getWebSocketServer() != null) {
-            TvServerManager.disconnectAll();
-            TvServerManager.stop();
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(PREF_REMOTE_ENABLED, false).apply();
-            wsServer = null;
-            btnRemoteService.setText("启动远程");
-            tvClientStatus.setText("远程服务已停止");
-            tvClientStatus.setTextColor(0xFFFFB74D);
+    private void updateClientStatus() {
+        if (tvClientStatus == null) return;
+        int count = wsServer != null ? wsServer.getConnectedClientCount() : 0;
+        DebugState.clients = count;
+        if (count > 0) {
+            tvClientStatus.setText(count == 1 ? "已连接" : "已连接 " + count + " 台");
+            tvClientStatus.setTextColor(0xFF7BD88F);
         } else {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(PREF_REMOTE_ENABLED, true).apply();
-            startServers();
-            setupQrCode();
-            boolean enabled = TvServerManager.getWebSocketServer() != null;
-            btnRemoteService.setText(enabled ? "停止远程" : "启动远程");
-            tvClientStatus.setText(enabled ? "等待扫码连接..." : "远程服务启动失败");
-            tvClientStatus.setTextColor(enabled ? 0xFF888888 : 0xFFFF6E6E);
+            tvClientStatus.setText("扫码以输入");
+            tvClientStatus.setTextColor(0xFFE8E8F0);
         }
+        DebugLog.i("status=" + tvClientStatus.getText() + " clients=" + count);
     }
 
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         panelVisible = true;
+        DebugState.imeVisible = true;
         if (!restarting) {
-            // 只有全新打开才清空，restarting=true 表示重新显示不要清空
-            currentText = "";
-            updateDisplay("");
-            if (wsServer != null) wsServer.broadcastSync("", "tv");
+            // Start from what the field already contains, so reopening the same
+            // field does not duplicate or wipe existing text on the first edit.
+            String existing = "";
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) {
+                CharSequence before = ic.getTextBeforeCursor(500, 0);
+                if (before != null) existing = before.toString();
+            }
+            currentText = existing;
+            committedText = existing;
+            composingActive = false;
+            DebugState.lastText = existing;
+            if (wsServer != null) wsServer.broadcastSync(existing, false, "tv");
         }
+        setupQrCode();
+        updateClientStatus();
+        DebugLog.i("IME shown restarting=" + restarting);
+    }
+
+    @Override
+    public void onFinishInputView(boolean finishingInput) {
+        panelVisible = false;
+        DebugState.imeVisible = false;
+        composingActive = false;
+        super.onFinishInputView(finishingInput);
+    }
+
+    @Override
+    public boolean onEvaluateInputViewShown() {
+        return true;
+    }
+
+    @Override
+    public boolean onShowInputRequested(int flags, boolean configChange) {
+        return true;
     }
 
     // ── Remote control key interception ──────────────────────────────────────
@@ -212,7 +218,7 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (ConfirmKeyEventTracker.isConfirmKey(keyCode)) {
-            if (!panelVisible || inputView == null || inputView.getVisibility() != View.VISIBLE) {
+            if (!panelVisible || inputView == null) {
                 return confirmKeyTracker.shouldSuppressRapidPress();
             }
             confirmKeyTracker.onKeyDown(event.getRepeatCount());
@@ -232,7 +238,7 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (ConfirmKeyEventTracker.isConfirmKey(keyCode)) {
-            if (!panelVisible || inputView == null || inputView.getVisibility() != View.VISIBLE) {
+            if (!panelVisible || inputView == null) {
                 return confirmKeyTracker.shouldSuppressRapidPress();
             }
             if (confirmKeyTracker.onKeyUp(event.isCanceled())) confirmInput();
@@ -241,15 +247,9 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
         return super.onKeyUp(keyCode, event);
     }
 
-    @Override
-    public boolean onShowInputRequested(int flags, boolean configChange) {
-        return true;
-    }
-
-    @Override
-    public void onFinishInputView(boolean finishingInput) {
-        panelVisible = false;
-        super.onFinishInputView(finishingInput);
+    private void showImePicker() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showInputMethodPicker();
     }
 
     // ── WebSocket.Listener callbacks ─────────────────────────────────────────
@@ -257,79 +257,43 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     @Override
     public void onClientConnected(String sessionId, String clientIp) {
         mainHandler.post(() -> {
-            if (tvClientStatus == null) return;
-            int count = wsServer != null ? wsServer.getConnectedClientCount() : 1;
-            tvClientStatus.setText(count == 1 ? "已连接 ✓" : count + " 台已连接 ✓");
-            tvClientStatus.setTextColor(0xFF4CAF50);
-            if (tvSessionBadge != null && count > 1) {
-                tvSessionBadge.setText(count + " 人同时输入");
-                tvSessionBadge.setVisibility(View.VISIBLE);
-            }
+            updateClientStatus();
+            // A phone that connects after the panel opened still needs the
+            // field's current value; otherwise its first edit would duplicate.
+            if (wsServer != null) wsServer.broadcastSync(currentText, false, "tv");
+            DebugLog.i("client connected " + clientIp);
         });
     }
 
     @Override
     public void onClientDisconnected(String sessionId, int remaining) {
         mainHandler.post(() -> {
-            if (tvClientStatus == null) return;
-            if (remaining == 0) {
-                tvClientStatus.setText("等待扫码连接...");
-                tvClientStatus.setTextColor(0xFF888888);
-                if (tvSessionBadge != null) tvSessionBadge.setVisibility(View.GONE);
-            } else {
-                tvClientStatus.setText(remaining + " 台已连接 ✓");
-                tvClientStatus.setTextColor(0xFF4CAF50);
-            }
+            updateClientStatus();
+            DebugLog.i("client disconnected remaining=" + remaining);
         });
     }
 
     @Override
-    public void onTextReceived(String text, String sessionId) {
-        currentText = text;
-        mainHandler.post(() -> {
-            updateDisplay(text);
-            if (getCurrentInputConnection() != null) {
-                getCurrentInputConnection().setComposingText(text, 1);
-            }
-        });
+    public void onTextReceived(String text, boolean composing, String sessionId) {
+        mainHandler.post(() -> applyRemoteText(text, composing));
     }
 
     @Override
     public void onActionReceived(String action, String sessionId) {
         mainHandler.post(() -> {
+            DebugState.lastAction = action;
             switch (action) {
                 case "confirm":
                     confirmInput();
                     break;
-                case "backspace":
-                    if (!currentText.isEmpty()) {
-                        currentText = currentText.substring(0, currentText.offsetByCodePoints(currentText.length(), -1));
-                        updateDisplay(currentText);
-                        if (getCurrentInputConnection() != null)
-                            getCurrentInputConnection().setComposingText(currentText, 1);
-                        if (wsServer != null) wsServer.broadcastSync(currentText, "tv");
-                    }
-                    break;
-                case "clear":
-                    clearInput();
-                    break;
                 case "dismiss":
                     requestHideSelf(0);
                     break;
-                case "dpad_up":
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP);
-                    break;
-                case "dpad_down":
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN);
-                    break;
-                case "dpad_left":
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT);
-                    break;
-                case "dpad_right":
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT);
-                    break;
                 case "back":
                     sendDownUpKeyEvents(KeyEvent.KEYCODE_BACK);
+                    break;
+                case "clear":
+                    clearInput();
                     break;
                 case "menu":
                     showImePicker();
@@ -340,17 +304,98 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
                 case "volume_down":
                     adjustVolume(AudioManager.ADJUST_LOWER);
                     break;
+                default:
+                    break;
             }
         });
     }
 
-    // ── Actions ──────────────────────────────────────────────────────────────
+    /**
+     * Mirror the phone's full input value into the focused field.
+     *
+     * committedText is the part already committed by us. While the phone is
+     * composing pinyin, only the delta after committedText becomes a composing
+     * region, so the field shows "already committed + pinyin" exactly once.
+     */
+    private void applyRemoteText(String text, boolean composing) {
+        InputConnection ic = getCurrentInputConnection();
+        String newText = text == null ? "" : text;
+        currentText = newText;
+        DebugState.lastText = newText;
+        DebugLog.i("text composing=" + composing + " len=" + newText.length());
+
+        if (ic == null) return;
+        ic.beginBatchEdit();
+        try {
+            if (newText.startsWith(committedText)) {
+                String delta = newText.substring(committedText.length());
+                if (composing) {
+                    ic.setComposingText(delta, 1);
+                    composingActive = true;
+                } else {
+                    if (composingActive) {
+                        ic.setComposingText(delta, 1);
+                        ic.finishComposingText();
+                        composingActive = false;
+                    } else if (!delta.isEmpty()) {
+                        ic.commitText(delta, 1);
+                    }
+                    committedText = newText;
+                }
+            } else {
+                // The phone edited text that was already committed (delete/select-all).
+                if (composingActive) {
+                    ic.setComposingText("", 1);
+                    ic.finishComposingText();
+                    composingActive = false;
+                }
+                if (!committedText.isEmpty()) {
+                    ic.deleteSurroundingText(committedText.length(), 0);
+                }
+                if (composing) {
+                    ic.setComposingText(newText, 1);
+                    composingActive = true;
+                    committedText = "";
+                } else {
+                    if (!newText.isEmpty()) ic.commitText(newText, 1);
+                    committedText = newText;
+                }
+            }
+        } catch (Exception e) {
+            DebugLog.e("apply text failed: " + e);
+        } finally {
+            ic.endBatchEdit();
+        }
+    }
 
     private void confirmInput() {
-        if (getCurrentInputConnection() != null) getCurrentInputConnection().finishComposingText();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            try {
+                ic.finishComposingText();
+            } catch (Exception ignored) {}
+        }
+        composingActive = false;
+        DebugState.lastAction = "confirm";
         sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
         if (wsServer != null) wsServer.broadcastAction("confirmed");
+        DebugLog.i("confirm -> ENTER");
         requestHideSelf(0);
+    }
+
+    private void clearInput() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null && !committedText.isEmpty()) {
+            try {
+                ic.deleteSurroundingText(committedText.length(), 0);
+            } catch (Exception e) {
+                DebugLog.e("clear failed: " + e);
+            }
+        }
+        currentText = "";
+        committedText = "";
+        composingActive = false;
+        DebugState.lastText = "";
     }
 
     private void adjustVolume(int direction) {
@@ -358,35 +403,10 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
         if (audio != null) audio.adjustVolume(direction, AudioManager.FLAG_SHOW_UI);
     }
 
-    private void clearInput() {
-        currentText = "";
-        updateDisplay("");
-        if (getCurrentInputConnection() != null)
-            getCurrentInputConnection().setComposingText("", 1);
-        if (wsServer != null) {
-            wsServer.broadcastSync("", "tv");
-            wsServer.broadcastAction("cleared");
-        }
-    }
-
-    private void updateDisplay(String text) {
-        if (tvInputText == null || tvPlaceholder == null) return;
-        boolean empty = (text == null || text.isEmpty());
-        tvInputText.setVisibility(empty ? View.GONE : View.VISIBLE);
-        tvPlaceholder.setVisibility(empty ? View.VISIBLE : View.GONE);
-        if (!empty) tvInputText.setText(text);
-    }
-
     @Override
     public void onDestroy() {
         super.onDestroy();
+        DebugState.imeVisible = false;
         TvServerManager.unregister(this);
-    }
-
-    private void deletePreviousCodePoint(android.view.inputmethod.InputConnection connection) {
-        CharSequence before = connection.getTextBeforeCursor(2, 0);
-        if (before == null || before.length() == 0) return;
-        int count = Character.charCount(Character.codePointBefore(before, before.length()));
-        connection.deleteSurroundingText(count, 0);
     }
 }

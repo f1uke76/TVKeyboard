@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B12">
+<title>电视输入</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #0B0B12;
+    color: #F4F4F7;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  }
+  form { width: 100%; max-width: 560px; }
+  #text {
+    width: 100%;
+    height: 52px;
+    border: 1px solid #2A2A36;
+    border-radius: 14px;
+    background: #17171F;
+    color: #F4F4F7;
+    caret-color: #7C8CF8;
+    font: inherit;
+    font-size: 17px;
+    line-height: 52px;
+    padding: 0 16px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  #text:focus { border-color: #5C6BC0; }
+  #text::placeholder { color: #74748A; }
+</style>
+</head>
+<body>
+<form id="composer" autocomplete="off">
+  <input id="text" type="text" enterkeyhint="send" inputmode="text"
+         autocomplete="off" autocapitalize="off" autocorrect="off"
+         spellcheck="false" maxlength="200" placeholder="连接中…" autofocus>
+</form>
+<script>
+(function () {
+  var wsPort = {{WS_PORT}};
+  var token = "{{TOKEN}}";
+  var sessionId = 'sess_' + Math.random().toString(36).slice(2, 10);
+  var form = document.getElementById('composer');
+  var input = document.getElementById('text');
+  var ws = null;
+  var reconnectTimer = null;
+  var reconnectAttempt = 0;
+  var composing = false;
+  var lastSent = null;
+  var lastSentComposing = null;
+  var debounceTimer = null;
+
+  function setHint(text) {
+    input.placeholder = text;
+  }
+
+  function connect() {
+    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
+    ws = new WebSocket('ws://' + location.hostname + ':' + wsPort + '?token=' + encodeURIComponent(token));
+    ws.onopen = function () {
+      reconnectAttempt = 0;
+      setHint('输入内容');
+      ws.send(JSON.stringify({type: 'hello', sessionId: sessionId, token: token}));
+      input.focus();
+    };
+    ws.onclose = function () {
+      setHint('连接断开，正在重连…');
+      var delay = Math.min(8000, 1000 + reconnectAttempt * 800);
+      reconnectAttempt++;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, delay);
+    };
+    ws.onerror = function () {
+      setHint('连接异常，正在重试…');
+    };
+    ws.onmessage = function (event) {
+      var msg;
+      try { msg = JSON.parse(event.data); } catch (e) { return; }
+      if (msg.type === 'sync' && msg.sessionId !== sessionId) {
+        input.value = msg.value || '';
+        lastSent = msg.value || '';
+        lastSentComposing = !!msg.composing;
+        input.setSelectionRange(input.value.length, input.value.length);
+      } else if (msg.type === 'action' && msg.value === 'confirmed') {
+        input.value = '';
+        lastSent = '';
+        lastSentComposing = false;
+        setHint('已发送');
+        setTimeout(function () { if (ws && ws.readyState === WebSocket.OPEN) setHint('输入内容'); }, 1200);
+        input.focus();
+      }
+    };
+  }
+
+  function sendText(value, isComposing) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (value === lastSent && isComposing === lastSentComposing) return;
+    lastSent = value;
+    lastSentComposing = isComposing;
+    ws.send(JSON.stringify({
+      type: 'text',
+      value: value,
+      composing: !!isComposing,
+      sessionId: sessionId,
+      token: token
+    }));
+  }
+
+  function sendAction(action) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({type: 'action', value: action, sessionId: sessionId, token: token}));
+  }
+
+  function scheduleTextSend() {
+    clearTimeout(debounceTimer);
+    var value = input.value;
+    debounceTimer = setTimeout(function () { sendText(value, false); }, 45);
+  }
+
+  input.addEventListener('compositionstart', function () {
+    composing = true;
+    clearTimeout(debounceTimer);
+    sendText(input.value, true);
+  });
+
+  input.addEventListener('compositionupdate', function () {
+    if (!composing) return;
+    clearTimeout(debounceTimer);
+    sendText(input.value, true);
+  });
+
+  input.addEventListener('compositionend', function () {
+    composing = false;
+    clearTimeout(debounceTimer);
+    sendText(input.value, false);
+  });
+
+  input.addEventListener('input', function (event) {
+    if (composing || event.isComposing) return;
+    scheduleTextSend();
+  });
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    submit();
+  });
+
+  function submit() {
+    if (!input.value) return;
+    clearTimeout(debounceTimer);
+    if (!composing) {
+      sendText(input.value, false);
+      sendAction('confirm');
+      return;
+    }
+    // The IME action key usually commits the candidate first. Wait briefly for
+    // compositionend so we send the selected Chinese, not the raw pinyin.
+    var done = false;
+    var timer = null;
+    var onEnd = null;
+    var finish = function () {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      if (onEnd) input.removeEventListener('compositionend', onEnd);
+      sendText(input.value, false);
+      sendAction('confirm');
+    };
+    onEnd = function () { setTimeout(finish, 10); };
+    input.addEventListener('compositionend', onEnd);
+    timer = setTimeout(finish, 250);
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    submit();
+  });
+
+  window.addEventListener('pageshow', function () { input.focus(); });
+  setTimeout(function () { input.focus(); }, 120);
+  connect();
+})();
+</script>
+</body>
+</html>

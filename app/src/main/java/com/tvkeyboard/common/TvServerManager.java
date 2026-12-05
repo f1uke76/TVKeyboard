@@ -1,6 +1,7 @@
 package com.tvkeyboard.common;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import java.security.SecureRandom;
 import android.util.Base64;
@@ -9,6 +10,9 @@ import java.util.concurrent.CopyOnWriteArraySet;
 
 /** Owns the single HTTP/WebSocket pair shared by the IME and TV activity. */
 public final class TvServerManager {
+    private static final String PREFS = "tvkb_server";
+    private static final String KEY_TOKEN = "token";
+
     private static final Set<TvWebSocketServer.Listener> LISTENERS = new CopyOnWriteArraySet<>();
     private static TvWebSocketServer wsServer;
     private static TvHttpServer httpServer;
@@ -18,12 +22,12 @@ public final class TvServerManager {
 
     public static synchronized void register(Context context, TvWebSocketServer.Listener listener) {
         if (wsServer == null) {
-            token = newToken();
+            token = getOrCreateToken(context);
             wsServer = new TvWebSocketServer(TvWebSocketServer.DEFAULT_PORT, new FanoutListener(), token);
             wsServer.setConnectionLostTimeout(30);
             try { wsServer.start(); } catch (Exception ignored) { wsServer = null; }
             if (wsServer == null) return;
-            httpServer = new TvHttpServer(TvWebSocketServer.DEFAULT_PORT, token);
+            httpServer = new TvHttpServer(context.getApplicationContext(), TvWebSocketServer.DEFAULT_PORT, token);
             try { httpServer.start(); } catch (Exception ignored) { httpServer = null; }
             if (httpServer == null) {
                 try { wsServer.stop(500); } catch (Exception ignored) {}
@@ -56,6 +60,23 @@ public final class TvServerManager {
     public static void broadcastAction(String action) { if (wsServer != null) wsServer.broadcastAction(action); }
     public static synchronized void disconnectAll() { if (wsServer != null) wsServer.disconnectAll("Disconnected by TV"); }
 
+    private static String getOrCreateToken(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String saved = prefs.getString(KEY_TOKEN, "");
+        if (saved == null || saved.isEmpty()) {
+            saved = newToken();
+            prefs.edit().putString(KEY_TOKEN, saved).apply();
+        }
+        return saved;
+    }
+
+    /** Debug entry: force a new token on the next server start. */
+    public static synchronized void resetToken(Context context) {
+        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(KEY_TOKEN).apply();
+    }
+
     private static String newToken() {
         byte[] bytes = new byte[18];
         new SecureRandom().nextBytes(bytes);
@@ -65,7 +86,7 @@ public final class TvServerManager {
     private static final class FanoutListener implements TvWebSocketServer.Listener {
         @Override public void onClientConnected(String id, String ip) { for (TvWebSocketServer.Listener l : LISTENERS) l.onClientConnected(id, ip); }
         @Override public void onClientDisconnected(String id, int remaining) { for (TvWebSocketServer.Listener l : LISTENERS) l.onClientDisconnected(id, remaining); }
-        @Override public void onTextReceived(String text, String id) { for (TvWebSocketServer.Listener l : LISTENERS) l.onTextReceived(text, id); }
+        @Override public void onTextReceived(String text, boolean composing, String id) { for (TvWebSocketServer.Listener l : LISTENERS) l.onTextReceived(text, composing, id); }
         @Override public void onActionReceived(String action, String id) { for (TvWebSocketServer.Listener l : LISTENERS) l.onActionReceived(action, id); }
     }
 }

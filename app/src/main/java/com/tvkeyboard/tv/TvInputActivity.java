@@ -98,7 +98,7 @@ public class TvInputActivity extends AppCompatActivity implements TvWebSocketSer
     }
 
     @Override
-    public void onTextReceived(String text, String sessionId) {
+    public void onTextReceived(String text, boolean composing, String sessionId) {
         currentText = text;
         mainHandler.post(() -> updateInputDisplay(text));
     }

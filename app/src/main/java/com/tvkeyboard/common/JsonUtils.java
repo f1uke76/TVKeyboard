@@ -71,6 +71,20 @@ public final class JsonUtils {
         return "";
     }
 
+    public static boolean extractBoolean(String json, String key) {
+        if (json == null || key == null) return false;
+        String marker = "\"" + key + "\"";
+        int keyStart = json.indexOf(marker);
+        if (keyStart < 0) return false;
+        int colon = json.indexOf(':', keyStart + marker.length());
+        if (colon < 0) return false;
+        int i = colon + 1;
+        while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
+        if (json.startsWith("true", i)) return true;
+        if (json.startsWith("\"true\"", i)) return true;
+        return false;
+    }
+
     public static int extractInt(String json, String key) {
         String marker = "\"" + key + "\"";
         int keyStart = json == null ? -1 : json.indexOf(marker);

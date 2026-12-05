@@ -1,6 +1,9 @@
 # TVKeyboard（中文说明）
 [[English](../README.md)] | [**简体中文**]
 
+> **Fork 说明**：本仓库为 `f1uke76/TVKeyboard`，`feature/scan-ime` 分支增加了
+> 透明右下角二维码、单输入框手机页和拼音组合输入同步。详见 [FORK.md](../FORK.md)。
+
 用手机作为安卓电视的远程键盘——在手机上打字，内容实时显示在大屏上。
 
 | tv                  | phone                     |

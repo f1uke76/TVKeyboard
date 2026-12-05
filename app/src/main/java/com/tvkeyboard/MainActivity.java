@@ -6,6 +6,7 @@ import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.tvkeyboard.common.DebugLog;
 import com.tvkeyboard.phone.PhoneInputActivity;
 import com.tvkeyboard.tv.TvInputActivity;
 
@@ -17,6 +18,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DebugLog.init(this);
         setContentView(R.layout.activity_main);
 
         findViewById(R.id.btn_tv_mode).setOnClickListener(v -> {
@@ -25,6 +27,10 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_phone_mode).setOnClickListener(v -> {
             startActivity(new Intent(this, PhoneInputActivity.class));
+        });
+
+        findViewById(R.id.tv_about).setOnClickListener(v -> {
+            startActivity(new Intent(this, AboutActivity.class));
         });
     }
 }

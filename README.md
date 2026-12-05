@@ -1,6 +1,11 @@
 
 
 # TVKeyboard
+
+> **Fork note**: this is `f1uke76/TVKeyboard`, forked from `Leisurelybear/TVKeyboard`.
+> The `feature/scan-ime` branch keeps upstream as a remote and adds a minimal
+> transparent QR IME plus composing-text sync. See [FORK.md](FORK.md).
+
 --- 
 [**English**] | [[简体中文](doc/README_zh.md)]
 
@@ -33,8 +38,9 @@ Phone browser  ──WebSocket──►  TV (WebSocket Server)
 - Phone uses a **browser** — no app install required on the phone
 - **Real-time sync** via WebSocket over LAN
 - Supports multiple phone connections simultaneously (last write wins)
-- Remote control buttons from phone: backspace, clear, confirm, dismiss, D-pad navigation, back
-- Semi-transparent IME panel so content behind remains visible
+- **Composing-text sync**: pinyin is mirrored into the TV field, then replaced by the selected candidate
+- Phone page has **only one input box**; the mobile IME action key becomes **发送** (`enterkeyhint="send"`)
+- IME overlay is fully transparent except a small QR card at the bottom-right, inside a normal keyboard-height strip
 
 ---
 
