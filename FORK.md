@@ -25,7 +25,8 @@
 2. **手机网页**
    - 只剩一个输入框，没有任何按钮。
    - 输入框使用 `enterkeyhint="send"`，手机输入法右下角显示“发送”。
-   - 发送后电视端执行 `KEYCODE_ENTER` 并收起输入法。
+   - 发送后电视按输入框声明的 editor action 提交（NEXT/未指定降级为 DONE，
+     避免 WiFi 密码框跳焦点），并收起输入法。
 
 3. **组合输入同步**
    - WebSocket 文本消息新增 `composing` 字段。
