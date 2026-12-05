@@ -13,9 +13,9 @@
         android:padding="20dp">
 
         <ImageView
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginBottom="4dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginBottom="6dp"
             android:src="@drawable/ic_keyboard" />
 
         <TextView
@@ -23,169 +23,91 @@
             android:layout_height="wrap_content"
             android:text="TV 远程输入法"
             android:textColor="#FFFFFF"
-            android:textSize="20sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="10dp"
-            android:text="请选择设备类型"
-            android:textColor="#AAAACC"
-            android:textSize="13sp" />
+            android:textSize="22sp" />
 
         <LinearLayout
-            android:layout_width="244dp"
+            android:layout_width="320dp"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="20dp"
             android:background="@drawable/card_bg"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="电视端"
+                android:layout_marginBottom="12dp"
+                android:text="个性化设置"
                 android:textColor="#FFFFFF"
-                android:textSize="16sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="8dp"
-                android:text="显示二维码，等待手机连接输入"
-                android:textColor="#AAAACC"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btn_tv_mode"
-                android:layout_width="match_parent"
-                android:layout_height="38dp"
-                android:backgroundTint="#5C6BC0"
-                android:text="进入电视模式"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="244dp"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/card_bg"
-            android:orientation="vertical"
-            android:padding="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="手机端"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="8dp"
-                android:text="扫码后在手机上输入文字"
-                android:textColor="#AAAACC"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btn_phone_mode"
-                android:layout_width="match_parent"
-                android:layout_height="38dp"
-                android:backgroundTint="#26A69A"
-                android:text="进入手机模式"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="244dp"
-            android:layout_height="wrap_content"
-            android:background="@drawable/card_bg"
-            android:orientation="vertical"
-            android:padding="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="二维码面板"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="6dp"
-                android:text="贴哪一侧、多大，改完下次拉起生效"
-                android:textColor="#AAAACC"
-                android:textSize="12sp" />
+                android:textSize="17sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="34dp"
+                android:layout_height="36dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="46dp"
+                    android:layout_width="52dp"
                     android:layout_height="wrap_content"
                     android:text="位置"
                     android:textColor="#AAAACC"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <Button
                     android:id="@+id/btn_pos_left"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="34dp"
                     android:layout_weight="1"
                     android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
                     android:text="贴左"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="14sp" />
 
                 <Button
                     android:id="@+id/btn_pos_right"
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
                     android:text="贴右"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="14sp" />
 
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="34dp"
-                android:layout_marginTop="6dp"
+                android:layout_height="36dp"
+                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="46dp"
+                    android:layout_width="52dp"
                     android:layout_height="wrap_content"
                     android:text="大小"
                     android:textColor="#AAAACC"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <Button
                     android:id="@+id/btn_size_minus"
-                    android:layout_width="36dp"
-                    android:layout_height="32dp"
+                    android:layout_width="46dp"
+                    android:layout_height="34dp"
                     android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
                     android:padding="0dp"
                     android:text="−"
                     android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tv_size_value"
@@ -195,17 +117,62 @@
                     android:gravity="center"
                     android:text="112 dp"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="14sp" />
 
                 <Button
                     android:id="@+id/btn_size_plus"
-                    android:layout_width="36dp"
-                    android:layout_height="32dp"
+                    android:layout_width="46dp"
+                    android:layout_height="34dp"
                     android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
                     android:padding="0dp"
                     android:text="+"
                     android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
+                    android:textSize="16sp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="52dp"
+                    android:layout_height="wrap_content"
+                    android:text="风格"
+                    android:textColor="#AAAACC"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btn_style_round"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="圆润"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btn_style_sharp"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#333350"
+                    android:gravity="center"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="尖锐"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
 
             </LinearLayout>
 
@@ -215,14 +182,14 @@
             android:id="@+id/tv_about"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="18dp"
             android:background="@drawable/btn_secondary_bg"
             android:clickable="true"
             android:focusable="true"
-            android:paddingStart="18dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="18dp"
-            android:paddingBottom="8dp"
+            android:paddingStart="20dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="9dp"
             android:text="关于"
             android:textColor="#DDDDEE"
             android:textSize="14sp" />

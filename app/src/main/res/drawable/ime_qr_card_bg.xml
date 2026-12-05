@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  QR card: the dark plate behind the QR code and the status line.
-  Radius 8dp pairs with the 6dp card padding and the 2dp white plate, so the
-  inner plate stays concentric with the outer edge (inner = outer - padding).
+  QR card: dark plate behind the QR bitmap and the status line.
+  Rounded style: radius 12dp. With the 8dp card padding, the inner white plate
+  uses 4dp so the two corners stay concentric (inner = outer - padding).
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="#E612121A" />
-    <corners android:radius="8dp" />
+    <corners android:radius="12dp" />
 </shape>

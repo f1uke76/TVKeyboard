@@ -12,6 +12,7 @@ public final class PanelPrefs {
     private static final String PREFS = "tvkb_panel";
     private static final String KEY_LEFT = "qr_left";
     private static final String KEY_SIZE_DP = "qr_size_dp";
+    private static final String KEY_ROUNDED = "qr_rounded";
 
     public static final int DEFAULT_SIZE_DP = 112;
     public static final int MIN_SIZE_DP = 72;
@@ -41,6 +42,15 @@ public final class PanelPrefs {
 
     public static void setSizeDp(Context c, int dp) {
         prefs(c).edit().putInt(KEY_SIZE_DP, clamp(dp)).apply();
+    }
+
+    /** true = rounded corners on the card and white plate, false = square. */
+    public static boolean isRounded(Context c) {
+        return prefs(c).getBoolean(KEY_ROUNDED, true);
+    }
+
+    public static void setRounded(Context c, boolean rounded) {
+        prefs(c).edit().putBoolean(KEY_ROUNDED, rounded).apply();
     }
 
     public static int clamp(int dp) {

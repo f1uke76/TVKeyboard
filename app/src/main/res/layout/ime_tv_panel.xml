@@ -19,7 +19,7 @@
         android:background="@drawable/ime_qr_card_bg"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="6dp">
+        android:padding="8dp">
 
         <ImageView
             android:id="@+id/iv_qr_code"

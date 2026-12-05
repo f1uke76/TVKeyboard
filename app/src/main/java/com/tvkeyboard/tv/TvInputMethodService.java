@@ -196,7 +196,11 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
             int sizeDp = PanelPrefs.getSizeDp(this);
 
             View card = inputView.findViewById(R.id.left_column);
+            boolean rounded = PanelPrefs.isRounded(this);
             if (card != null) {
+                card.setBackgroundResource(rounded
+                        ? R.drawable.ime_qr_card_bg
+                        : R.drawable.ime_qr_card_bg_square);
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) card.getLayoutParams();
                 int margin = (int) (PANEL_MARGIN_DP * density);
                 lp.gravity = (left ? Gravity.START : Gravity.END) | Gravity.BOTTOM;
@@ -208,6 +212,10 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
             }
 
             if (ivQrCode != null) {
+                ivQrCode.setBackgroundResource(rounded
+                        ? R.drawable.qr_plate_bg
+                        : R.drawable.qr_plate_bg_square);
+                ivQrCode.setClipToOutline(rounded);
                 int sizePx = (int) (sizeDp * density);
                 if (sizePx != qrSizePx) {
                     LinearLayout.LayoutParams qlp =
@@ -233,6 +241,7 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
 
             String side = left ? "左" : "右";
             DebugLog.i("panel cfg side=" + side + " qr=" + sizeDp + "dp"
+                    + " style=" + (rounded ? "rounded" : "sharp")
                     + " h=" + panelHeightPx + "px");
         } catch (Exception e) {
             DebugLog.e("applyPanelConfig failed: " + e);
