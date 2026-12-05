@@ -1,10 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher icon, modelled on Gboard's: a blue keyboard at the bottom and a white
+  speech bubble above it. The multicolour "G" inside the bubble is replaced by a
+  simplified QR code.
+
+  Adaptive foreground: the safe zone is the centre 72x72 of this 108x108 canvas,
+  so all content is kept inside 18..90.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="80dp"
-    android:height="80dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- soft shadow under the bubble so white-on-white still reads -->
     <path
-        android:fillColor="#5C6BC0"
-        android:pathData="M20,3L4,3C2.9,3 2,3.9 2,5L2,15C2,16.1 2.9,17 4,17L20,17C21.1,17 22,16.1 22,15L22,5C22,3.9 21.1,3 20,3ZM11,8L9,8L9,6L11,6L11,8ZM11,11L9,11L9,9L11,9L11,11ZM8,8L6,8L6,6L8,6L8,8ZM8,11L6,11L6,9L8,9L8,11ZM7,14L5,14L5,12L7,12L7,14ZM13,14L11,14L11,12L13,12L13,14ZM16,14L8,14L8,12L16,12L16,14ZM16,11L14,11L14,9L16,9L16,11ZM16,8L14,8L14,6L16,6L16,8ZM19,14L17,14L17,12L19,12L19,14ZM19,11L17,11L17,9L19,9L19,11ZM19,8L17,8L17,6L19,6L19,8ZM14,8L12,8L12,6L14,6L14,8ZM14,11L12,11L12,9L14,9L14,11Z" />
+        android:fillColor="#E8EAED"
+        android:pathData="M34,20.5h40a12,12 0 0 1 12,12v22a12,12 0 0 1 -12,12h-11l3,9.5l-11,-9.5h-21a12,12 0 0 1 -12,-12v-22a12,12 0 0 1 12,-12z" />
+
+    <!-- keyboard body -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M24,58h60a6,6 0 0 1 6,6v24a6,6 0 0 1 -6,6h-60a6,6 0 0 1 -6,-6v-24a6,6 0 0 1 6,-6z" />
+
+    <!-- keys, row 1 -->
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M25,66h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M38,66h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M51,66h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M64,66h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M77,66h6a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-6a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+
+    <!-- keys, row 2 -->
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M25,76h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M38,76h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M64,76h9a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-9a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M77,76h6a1.6,1.6 0 0 1 1.6,1.6v4.8a1.6,1.6 0 0 1 -1.6,1.6h-6a1.6,1.6 0 0 1 -1.6,-1.6v-4.8a1.6,1.6 0 0 1 1.6,-1.6z" />
+
+    <!-- space bar -->
+    <path
+        android:fillColor="#E8F0FE"
+        android:pathData="M42,86h24a1.6,1.6 0 0 1 1.6,1.6v3.4a1.6,1.6 0 0 1 -1.6,1.6h-24a1.6,1.6 0 0 1 -1.6,-1.6v-3.4a1.6,1.6 0 0 1 1.6,-1.6z" />
+
+    <!-- white bubble -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,19h40a12,12 0 0 1 12,12v22a12,12 0 0 1 -12,12h-11l3,9.5l-11,-9.5h-21a12,12 0 0 1 -12,-12v-22a12,12 0 0 1 12,-12z" />
+
+    <!-- simplified QR code: three finder rings plus a few data dots -->
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M42,27h8v8h-8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,29h4v4h-4z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M58,27h8v8h-8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,29h4v4h-4z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M42,41h8v8h-8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,43h4v4h-4z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M54,41h3v3h-3z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M60,41h2v2h-2z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M63,44h3v2h-3z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M54,46h2v3h-2z" />
+    <path
+        android:fillColor="#3C4043"
+        android:pathData="M59,46h4v3h-4z" />
+
 </vector>

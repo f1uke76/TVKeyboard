@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  White plate under the QR bitmap. Radius 2dp matches the system text field
+  (the TV WiFi password box measures a 2px corner at 2x density) and is
+  concentric with the 8dp card because the card padding is 6dp.
+  The ImageView also clips its bitmap to this outline.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="2dp" />
+</shape>

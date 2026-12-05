@@ -6,23 +6,29 @@ import android.graphics.drawable.ColorDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.media.AudioManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.tvkeyboard.R;
 import com.tvkeyboard.common.DebugLog;
 import com.tvkeyboard.common.DebugState;
 import com.tvkeyboard.common.NetworkUtils;
+import com.tvkeyboard.common.PanelPrefs;
 import com.tvkeyboard.common.QrCodeGenerator;
 import com.tvkeyboard.common.TvHttpServer;
 import com.tvkeyboard.common.TvWebSocketServer;
@@ -31,8 +37,9 @@ import com.tvkeyboard.common.TvServerManager;
 /**
  * Minimal TV IME.
  *
- * The keyboard area is fully transparent. Only a small QR card at the bottom-left
- * is drawn, with one status line: "扫码以输入" or "已连接".
+ * The keyboard area is fully transparent. Only a small QR card is drawn, with
+ * one status line: "扫码以输入" or "已连接". The card side (left/right) and the
+ * QR size are read from PanelPrefs on every show.
  *
  * Text arrives from the phone browser. Composing text (pinyin before candidate
  * selection) is mirrored into the target field with setComposingText, then
@@ -53,31 +60,55 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     private String committedText = "";
     private boolean composingActive = false;
 
+    /** Card margin around the QR plate, in dp. Must stay in sync with the layout. */
+    private static final int PANEL_MARGIN_DP = 12;
+    /** Fallback panel height before the view has been measured (dp). */
     private static final int PANEL_HEIGHT_DP = 168;
+
+    /** Measured height of the panel, i.e. the exact IME window height. */
+    private int panelHeightPx = 0;
+    /** QR edge length in px, as currently rendered. */
+    private int qrSizePx = 0;
 
     @Override
     public void onCreate() {
         super.onCreate();
         DebugLog.init(this);
-        try {
-            Window window = getWindow() == null ? null : getWindow().getWindow();
-            if (window != null) {
-                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.setDimAmount(0f);
-            }
-        } catch (Exception e) {
-            DebugLog.e("IME window setup failed: " + e);
-        }
+        applyWindowTransparency();
         applyWindowSize();
     }
 
+    /**
+     * The IME window must not paint anything of its own: no background, no dim.
+     * Runs again once the window really exists (onCreate usually sees it null).
+     */
+    private void applyWindowTransparency() {
+        try {
+            Window window = getWindow() == null ? null : getWindow().getWindow();
+            if (window == null) return;
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setDimAmount(0f);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        } catch (Exception e) {
+            DebugLog.e("window transparency failed: " + e);
+        }
+    }
+
+    /**
+     * Size the window to exactly the measured panel height. Any leftover strip
+     * between the window top and the panel would be painted by the framework
+     * and shows up as a white line above the card.
+     */
     private void applyWindowSize() {
         try {
             Window window = getWindow() == null ? null : getWindow().getWindow();
             if (window == null) return;
+            int height = panelHeightPx > 0
+                    ? panelHeightPx
+                    : (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
-            lp.height = (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
+            lp.height = height;
             window.setAttributes(lp);
             window.setLayout(lp.width, lp.height);
         } catch (Exception e) {
@@ -88,15 +119,38 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
     @Override
     public void onWindowShown() {
         super.onWindowShown();
-        applyWindowSize();
+        applyWindowTransparency();
+        clearAncestorBackgrounds();
+        applyPanelConfig();
         DebugLog.i("IME window shown");
+    }
+
+    /**
+     * The IME decor adds its own container views above the input view; those can
+     * carry a theme background that leaks out as a bright strip. Only the
+     * ancestors of our own panel are cleared, never the panel itself.
+     */
+    private void clearAncestorBackgrounds() {
+        try {
+            if (inputView == null) return;
+            ViewParent parent = inputView.getParent();
+            while (parent instanceof View) {
+                View v = (View) parent;
+                v.setBackground(null);
+                parent = v.getParent();
+            }
+        } catch (Exception e) {
+            DebugLog.e("clearAncestorBackgrounds failed: " + e);
+        }
     }
 
     @Override
     public void onComputeInsets(InputMethodService.Insets outInsets) {
         super.onComputeInsets(outInsets);
-        // Reserve only a normal keyboard strip, never the whole screen.
-        int panelPx = (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
+        // Reserve exactly the panel height, never the whole screen.
+        int panelPx = panelHeightPx > 0
+                ? panelHeightPx
+                : (int) (PANEL_HEIGHT_DP * getResources().getDisplayMetrics().density);
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int top = Math.max(0, screenHeight - panelPx);
         outInsets.contentTopInsets = top;
@@ -122,19 +176,67 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
 
         ivQrCode = inputView.findViewById(R.id.iv_qr_code);
         tvClientStatus = inputView.findViewById(R.id.tv_client_status);
-        final View leftColumn = inputView.findViewById(R.id.left_column);
+        // Fresh views start from the layout defaults, so force a re-apply.
+        qrSizePx = 0;
 
-        inputView.post(() -> {
-            int[] location = new int[2];
-            leftColumn.getLocationOnScreen(location);
-            DebugLog.i("panel=" + inputView.getWidth() + "x" + inputView.getHeight()
-                    + " qr=" + ivQrCode.getWidth() + "x" + ivQrCode.getHeight()
-                    + " leftAt=" + location[0] + "," + location[1]);
-        });
-
-        setupQrCode();
+        applyPanelConfig();
         updateClientStatus();
         return inputView;
+    }
+
+    /**
+     * Apply the user's panel preferences (side + QR size), then re-measure the
+     * panel so the IME window can be sized to it exactly.
+     */
+    private void applyPanelConfig() {
+        if (inputView == null) return;
+        try {
+            float density = getResources().getDisplayMetrics().density;
+            boolean left = PanelPrefs.isLeft(this);
+            int sizeDp = PanelPrefs.getSizeDp(this);
+
+            View card = inputView.findViewById(R.id.left_column);
+            if (card != null) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) card.getLayoutParams();
+                int margin = (int) (PANEL_MARGIN_DP * density);
+                lp.gravity = (left ? Gravity.START : Gravity.END) | Gravity.BOTTOM;
+                lp.leftMargin = left ? margin : 0;
+                lp.rightMargin = left ? 0 : margin;
+                lp.topMargin = 0;
+                lp.bottomMargin = margin;
+                card.setLayoutParams(lp);
+            }
+
+            if (ivQrCode != null) {
+                int sizePx = (int) (sizeDp * density);
+                if (sizePx != qrSizePx) {
+                    LinearLayout.LayoutParams qlp =
+                            (LinearLayout.LayoutParams) ivQrCode.getLayoutParams();
+                    qlp.width = sizePx;
+                    qlp.height = sizePx;
+                    ivQrCode.setLayoutParams(qlp);
+                    qrSizePx = sizePx;
+                    setupQrCode();
+                }
+            }
+
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            inputView.measure(
+                    View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int measured = inputView.getMeasuredHeight();
+            if (measured > 0) panelHeightPx = measured;
+
+            applyWindowTransparency();
+            applyWindowSize();
+            clearAncestorBackgrounds();
+
+            String side = left ? "左" : "右";
+            DebugLog.i("panel cfg side=" + side + " qr=" + sizeDp + "dp"
+                    + " h=" + panelHeightPx + "px");
+        } catch (Exception e) {
+            DebugLog.e("applyPanelConfig failed: " + e);
+        }
     }
 
     private void setupQrCode() {
@@ -150,7 +252,9 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
         DebugLog.i("QR " + url);
 
         if (ivQrCode != null) {
-            int sizePx = (int) (112 * getResources().getDisplayMetrics().density);
+            int sizePx = qrSizePx > 0
+                    ? qrSizePx
+                    : (int) (PanelPrefs.getSizeDp(this) * getResources().getDisplayMetrics().density);
             Bitmap bmp = QrCodeGenerator.generate(url, sizePx);
             if (bmp != null) ivQrCode.setImageBitmap(bmp);
         }
@@ -190,6 +294,7 @@ public class TvInputMethodService extends InputMethodService implements TvWebSoc
             DebugState.lastText = existing;
             if (wsServer != null) wsServer.broadcastSync(existing, false, "tv");
         }
+        applyPanelConfig();
         setupQrCode();
         updateClientStatus();
         DebugLog.i("IME shown restarting=" + restarting);
